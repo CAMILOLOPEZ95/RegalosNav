@@ -7,52 +7,109 @@ service cloud.firestore {
         && request.auth.token.email is string;
     }
 
-    match /workspaces/{workspaceId} {
-      function workspacePath() {
-        return /databases/$(database)/documents/workspaces/$(workspaceId);
-      }
+    function listPath(listId) {
+      return /databases/$(database)/documents/listas/$(listId);
+    }
 
-      function isOwner() {
-        return signedInVerified()
-          && (request.auth.token.email == 'jccamilolp@gmail.com'
-            || (exists(workspacePath())
-              && get(workspacePath()).data.ownerUid == request.auth.uid));
-      }
+    function memberPath(listId, email) {
+      return /databases/$(database)/documents/listas/$(listId)/members/$(email);
+    }
 
-      function isMember() {
-        return signedInVerified()
-          && exists(/databases/$(database)/documents/workspaces/$(workspaceId)/members/$(request.auth.token.email));
-      }
+    function isListOwner(listId) {
+      return signedInVerified()
+        && exists(listPath(listId))
+        && get(listPath(listId)).data.ownerUid == request.auth.uid;
+    }
 
-      function canUseList() {
-        return isOwner() || isMember();
-      }
+    function isListMember(listId) {
+      return signedInVerified()
+        && exists(memberPath(listId, request.auth.token.email));
+    }
 
-      allow get: if canUseList() || (signedInVerified() && request.auth.token.email == 'jccamilolp@gmail.com');
+    function canManageList(listId) {
+      return isListOwner(listId) || isListMember(listId);
+    }
+
+    match /listas/{listId} {
+      allow get: if canManageList(listId)
+        || (listId == 'regalos-navidad-2026'
+          && signedInVerified()
+          && request.auth.token.email == 'jccamilolp@gmail.com');
       allow list: if false;
       allow create: if signedInVerified()
-        && request.auth.token.email == 'jccamilolp@gmail.com'
         && request.resource.data.ownerUid == request.auth.uid
         && request.resource.data.ownerEmail == request.auth.token.email;
-      allow update, delete: if false;
+      allow update: if canManageList(listId)
+        && request.resource.data.ownerUid == resource.data.ownerUid
+        && request.resource.data.ownerEmail == resource.data.ownerEmail;
+      allow delete: if false;
 
       match /members/{memberEmail} {
-        allow get: if signedInVerified()
-          && (canUseList() || request.auth.token.email == memberEmail);
-        allow list: if canUseList();
-        allow create: if isOwner()
+        allow get: if canManageList(listId)
+          || (signedInVerified() && request.auth.token.email == memberEmail);
+        allow list: if canManageList(listId);
+        allow create: if canManageList(listId)
           && request.resource.data.email == memberEmail
-          && (memberEmail != get(workspacePath()).data.ownerEmail
-            || request.resource.data.role == 'owner');
-        allow update: if isOwner()
+          && ((memberEmail != get(listPath(listId)).data.ownerEmail
+              && request.resource.data.role == 'editor')
+            || (isListOwner(listId)
+              && memberEmail == get(listPath(listId)).data.ownerEmail
+              && request.resource.data.role == 'owner'));
+        allow update: if canManageList(listId)
           && request.resource.data.email == memberEmail
-          && memberEmail != get(workspacePath()).data.ownerEmail;
-        allow delete: if isOwner()
-          && memberEmail != get(workspacePath()).data.ownerEmail;
+          && memberEmail != get(listPath(listId)).data.ownerEmail
+          && request.resource.data.role == resource.data.role;
+        allow delete: if canManageList(listId)
+          && memberEmail != get(listPath(listId)).data.ownerEmail
+          && memberEmail != request.auth.token.email;
       }
 
       match /regalos/{giftId} {
-        allow read, create, update, delete: if canUseList();
+        allow read, create, update, delete: if canManageList(listId);
+      }
+    }
+
+    match /usuarios/{email}/listas/{listId} {
+      allow get, list: if signedInVerified() && request.auth.token.email == email;
+      allow create, update: if canManageList(listId)
+        && request.resource.data.email == email
+        && request.resource.data.listId == listId
+        && existsAfter(memberPath(listId, email));
+      allow delete: if canManageList(listId)
+        && !existsAfter(memberPath(listId, email));
+    }
+
+    // Compatibilidad temporal con la lista antigua: permite migrar sus datos
+    // conservando el acceso hasta que cada perfil abra la nueva app.
+    match /workspaces/{workspaceId} {
+      function legacyCollaborator() {
+        return workspaceId == 'regalos-navidad-2026'
+          && signedInVerified()
+          && request.auth.token.email in [
+            'jccamilolp@gmail.com',
+            'paulaandreacaviedesmedina@gmail.com'
+          ];
+      }
+
+      function legacyOwner() {
+        return workspaceId == 'regalos-navidad-2026'
+          && signedInVerified()
+          && request.auth.token.email == 'jccamilolp@gmail.com';
+      }
+
+      allow get: if legacyCollaborator();
+      allow list, update, delete: if false;
+      allow create: if legacyOwner()
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.ownerEmail == request.auth.token.email;
+
+      match /members/{memberEmail} {
+        allow get, list: if legacyCollaborator();
+        allow create, update, delete: if legacyOwner();
+      }
+
+      match /regalos/{giftId} {
+        allow read, create, update, delete: if legacyCollaborator();
       }
     }
   }
