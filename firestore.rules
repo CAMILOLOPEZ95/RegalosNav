@@ -1,0 +1,17 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function allowedCollaborator() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email in [
+          "paulaandreacaviedesmedina@gmail.com",
+          "jccamilolp@gmail.com"
+        ];
+    }
+
+    match /workspaces/regalos-navidad-2026/regalos/{giftId} {
+      allow read, create, update, delete: if allowedCollaborator();
+    }
+  }
+}

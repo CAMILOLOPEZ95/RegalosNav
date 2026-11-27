@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#f8f6f1" />
+  <title>Regalos de Navidad</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="Inicio"><span class="brand-icon">✳</span><span>Navidad <b>en lista</b></span></a>
+      <div class="account-area"><span id="syncState" class="sync-state"><i></i> Guardado en este navegador</span><button id="authButton" class="auth-button hidden" type="button">Conectar con Google</button><span class="season">TEMPORADA 2026 <span class="dot"></span> <span id="today"></span></span></div>
+    </header>
+
+    <section class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow"><span>✦</span> UN POCO DE MAGIA, BIEN ORGANIZADA</p>
+        <h1>Regalos con<br><em>mucho cariño.</em></h1>
+        <p class="intro">Ten a mano tus ideas, presupuesto y cada detalle de esta Navidad.</p>
+      </div>
+      <div class="hero-art" aria-hidden="true"><div class="halo"></div><div class="gift gift-back"><i></i></div><div class="gift gift-front"><i></i><b></b></div><span class="spark s1">✦</span><span class="spark s2">✧</span><span class="spark s3">✦</span></div>
+    </section>
+
+    <section class="summary" aria-label="Resumen de presupuesto">
+      <article class="stat"><div class="stat-head"><span>Presupuesto total</span><span class="stat-icon lilac">◎</span></div><strong id="totalBudget">$0</strong><small>Lo que planeas invertir</small></article>
+      <article class="stat"><div class="stat-head"><span>Gastado hasta ahora</span><span class="stat-icon peach">↗</span></div><strong id="totalSpent">$0</strong><small id="spentCaption">En regalos registrados</small></article>
+      <article class="stat remaining-card"><div class="stat-head"><span>Presupuesto disponible</span><span class="stat-icon green">✓</span></div><strong id="totalRemaining">$0</strong><div class="progress-track"><span id="overallProgress"></span></div></article>
+    </section>
+
+    <section class="list-section">
+      <div class="section-heading"><div><p class="eyebrow">TU CÍRCULO FAVORITO</p><h2>Lista de regalos <span id="giftCount" class="count">0</span></h2></div><button class="add-button" id="openAdd"><span>＋</span> Agregar persona</button></div>
+      <div class="toolbar"><label class="search"><span>⌕</span><input id="searchInput" type="search" placeholder="Buscar persona o regalo..." /></label><div class="filters"><label class="select-wrap"><span>Estado</span><select id="statusFilter"><option value="all">Todos</option><option value="pending">Pendiente</option><option value="bought">Comprado</option></select></label><label class="select-wrap"><span>Ordenar</span><select id="sortFilter"><option value="name">Nombre A–Z</option><option value="budget-high">Mayor presupuesto</option><option value="budget-low">Menor presupuesto</option><option value="spent-high">Mayor gasto</option></select></label></div></div>
+      <div class="table-wrap"><table><thead><tr><th>PERSONA</th><th>REGALO</th><th>PRESUPUESTO</th><th>PRECIO FINAL</th><th>ESTADO</th><th></th></tr></thead><tbody id="giftRows"></tbody></table><div id="emptyState" class="empty-state"><div class="empty-icon">🎁</div><h3>Tu lista empieza aquí</h3><p>Agrega a esa persona especial y planea su regalo.</p><button class="text-button" id="emptyAdd">＋ Agregar primera persona</button></div><div id="noResults" class="empty-state hidden"><div class="empty-icon">⌕</div><h3>No encontramos resultados</h3><p>Prueba con otro nombre o cambia los filtros.</p></div></div>
+      <div class="list-footer"><span id="listCaption">0 personas</span><span><i class="legend-dot"></i> Presupuesto restante por persona</span></div>
+    </section>
+    <footer>Hecho con <span>♥</span> para una Navidad más tranquila.</footer>
+  </main>
+
+  <dialog id="giftDialog"><form id="giftForm" method="dialog"><div class="dialog-top"><div><p class="eyebrow">UN DETALLE ESPECIAL</p><h2 id="dialogTitle">Agregar persona</h2></div><button type="button" class="close-button" id="closeDialog" aria-label="Cerrar">×</button></div><input type="hidden" id="recordId"/><label class="field">Nombre de la persona<input id="personName" required maxlength="70" placeholder="Ej. María García" /></label><label class="field">¿Qué regalo tienes en mente?<input id="giftName" maxlength="100" placeholder="Ej. Una bufanda tejida" /></label><div class="field-row"><label class="field">Presupuesto (COP)<div class="money-input"><span>$</span><input id="budget" type="number" min="0" step="1000" placeholder="150000" /></div></label><label class="field">Precio final (COP)<div class="money-input"><span>$</span><input id="price" type="number" min="0" step="1000" placeholder="0" /></div></label></div><label class="check-field"><input type="checkbox" id="isBought"/><span class="check-ui"></span> Ya compré este regalo</label><div class="form-actions"><button type="button" class="cancel-button" id="cancelDialog">Cancelar</button><button class="save-button" type="submit">Guardar persona <span>→</span></button></div></form></dialog>
+  <div id="toast" class="toast" role="status"></div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
