@@ -1,11 +1,14 @@
 import { firebaseConfig, workspaceId } from './firebase-config.js';
 
 const STORAGE_KEY = 'navidad-en-lista-v1';
+const INITIAL_OWNER_EMAIL = 'jccamilolp@gmail.com';
+const DEFAULT_COLLABORATOR_EMAIL = 'paulaandreacaviedesmedina@gmail.com';
 const $ = (id) => document.getElementById(id);
 const money = new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 });
 const configured = Boolean(firebaseConfig.apiKey && firebaseConfig.authDomain && firebaseConfig.projectId && firebaseConfig.appId);
 let gifts = [];
-let db, auth, firestoreApi, unsubscribeGifts, toastTimer;
+let db, auth, firestoreApi, unsubscribeGifts, unsubscribeMembers, toastTimer;
+let currentUser = null;
 
 function loadGifts() {
   try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; } catch { return []; }
@@ -65,6 +68,12 @@ async function deleteGift(id) {
   await firestoreApi.deleteDoc(firestoreApi.doc(db, 'workspaces', workspaceId, 'regalos', id));
 }
 
+function renderCollaborators(members) {
+  $('collaboratorList').innerHTML = members.map(member => `<li><span>${escapeHtml(member.email)}</span>${member.email.toLowerCase() === INITIAL_OWNER_EMAIL ? '<small>Creador</small>' : `<button type="button" class="remove-collaborator" data-email="${escapeHtml(member.email)}">Quitar</button>`}</li>`).join('');
+}
+
+function closeShareDialog() { $('shareDialog').close(); }
+
 $('today').textContent = new Intl.DateTimeFormat('es-CO', { day: 'numeric', month: 'short' }).format(new Date()).replace('.', '').toUpperCase();
 $('openAdd').addEventListener('click', () => openDialog());
 $('emptyAdd').addEventListener('click', () => openDialog());
@@ -102,6 +111,29 @@ $('giftRows').addEventListener('click', async event => {
   }
 });
 ['searchInput', 'statusFilter', 'sortFilter'].forEach(id => $(id).addEventListener(id === 'searchInput' ? 'input' : 'change', render));
+$('shareButton').addEventListener('click', () => $('shareDialog').showModal());
+$('closeShareDialog').addEventListener('click', closeShareDialog);
+$('cancelShareDialog').addEventListener('click', closeShareDialog);
+$('shareDialog').addEventListener('click', event => { if (event.target === $('shareDialog')) closeShareDialog(); });
+$('shareForm').addEventListener('submit', async event => {
+  event.preventDefault();
+  const email = $('collaboratorEmail').value.trim().toLowerCase();
+  if (!email || email === currentUser?.email?.toLowerCase()) { showToast('Ingresa el correo de otra persona.'); return; }
+  try {
+    const ref = firestoreApi.doc(db, 'workspaces', workspaceId, 'members', email);
+    const existing = await firestoreApi.getDoc(ref);
+    if (existing.exists()) { showToast('Esa persona ya tiene acceso.'); return; }
+    await firestoreApi.setDoc(ref, { email, addedBy: currentUser.email, addedAt: firestoreApi.serverTimestamp() });
+    $('shareForm').reset(); showToast('Acceso compartido. La persona debe entrar con ese correo de Google.');
+  } catch (error) { console.error(error); showToast('No se pudo compartir la lista. Revisa tu conexión.'); }
+});
+$('collaboratorList').addEventListener('click', async event => {
+  const button = event.target.closest('button[data-email]'); if (!button) return;
+  try {
+    await firestoreApi.deleteDoc(firestoreApi.doc(db, 'workspaces', workspaceId, 'members', button.dataset.email));
+    showToast('Se quitó el acceso a la lista.');
+  } catch (error) { console.error(error); showToast('No se pudo quitar el acceso.'); }
+});
 
 async function initFirebase() {
   const version = '13.4.0';
@@ -120,18 +152,64 @@ async function initFirebase() {
       else await authApi.signInWithPopup(auth, new authApi.GoogleAuthProvider());
     } catch (error) { console.error(error); showToast('No se pudo completar el acceso con Google.'); }
   });
-  authApi.onAuthStateChanged(auth, user => {
+  authApi.onAuthStateChanged(auth, async user => {
     if (unsubscribeGifts) { unsubscribeGifts(); unsubscribeGifts = null; }
+    if (unsubscribeMembers) { unsubscribeMembers(); unsubscribeMembers = null; }
+    currentUser = user;
+    $('shareButton').classList.add('hidden');
     if (!user) {
       gifts = []; render(); $('authButton').textContent = 'Conectar con Google';
       setSync('Inicia sesión para ver la lista compartida', 'offline'); return;
     }
     $('authButton').textContent = 'Salir';
-    setSync(`Conectado: ${user.email}`, 'online');
+    setSync('Comprobando acceso a la lista…');
+    try {
+      const workspaceRef = fsApi.doc(db, 'workspaces', workspaceId);
+      let workspaceSnapshot = await fsApi.getDoc(workspaceRef);
+      if (!workspaceSnapshot.exists()) {
+        if (user.email?.toLowerCase() !== INITIAL_OWNER_EMAIL) {
+          gifts = []; render(); setSync('El creador debe iniciar sesión primero', 'offline'); return;
+        }
+        await fsApi.setDoc(workspaceRef, { ownerUid: user.uid, ownerEmail: user.email.toLowerCase() });
+        await Promise.all([
+          fsApi.setDoc(fsApi.doc(db, 'workspaces', workspaceId, 'members', user.email.toLowerCase()), { email: user.email.toLowerCase(), role: 'owner', addedBy: user.email.toLowerCase(), addedAt: fsApi.serverTimestamp() }),
+          fsApi.setDoc(fsApi.doc(db, 'workspaces', workspaceId, 'members', DEFAULT_COLLABORATOR_EMAIL), { email: DEFAULT_COLLABORATOR_EMAIL, addedBy: user.email.toLowerCase(), addedAt: fsApi.serverTimestamp() })
+        ]);
+        workspaceSnapshot = await fsApi.getDoc(workspaceRef);
+      }
+      const workspace = workspaceSnapshot.data();
+      const isOwner = workspace.ownerUid === user.uid;
+      const memberRef = fsApi.doc(db, 'workspaces', workspaceId, 'members', user.email.toLowerCase());
+      let membership = await fsApi.getDoc(memberRef);
+      if (isOwner && !membership.exists()) {
+        await fsApi.setDoc(memberRef, { email: user.email.toLowerCase(), role: 'owner', addedBy: user.email.toLowerCase(), addedAt: fsApi.serverTimestamp() });
+        membership = await fsApi.getDoc(memberRef);
+      }
+      if (!membership.exists()) {
+        gifts = []; render(); setSync('Esta cuenta aún no tiene acceso', 'offline');
+        showToast('Pide al creador que comparta la lista con este correo.'); return;
+      }
+      if (isOwner) $('shareButton').classList.remove('hidden');
+      setSync(`Compartida · ${user.email}`, 'online');
     const collectionRef = fsApi.collection(db, 'workspaces', workspaceId, 'regalos');
     unsubscribeGifts = fsApi.onSnapshot(collectionRef, snapshot => {
       gifts = snapshot.docs.map(item => ({ id: item.id, ...item.data() })); render(); setSync('Sincronizado en tiempo real', 'online');
     }, error => { console.error(error); setSync('Error de permisos o conexión', 'offline'); showToast('Firebase rechazó la lectura. Revisa firestore.rules.'); });
+      if (isOwner) {
+        const membersRef = fsApi.collection(db, 'workspaces', workspaceId, 'members');
+        unsubscribeMembers = fsApi.onSnapshot(membersRef, snapshot => renderCollaborators(snapshot.docs.map(item => item.data()).sort((a, b) => a.email.localeCompare(b.email))));
+      } else {
+        renderCollaborators([]);
+      }
+    } catch (error) {
+      console.error(error); gifts = []; render(); setSync('No se pudo comprobar el acceso', 'offline');
+      if (error.code === 'permission-denied') {
+        setSync('Esta cuenta aún no tiene acceso', 'offline');
+        showToast('Pide al creador que comparta la lista con este correo.');
+      } else {
+        showToast('No se pudo abrir la lista. Revisa tu conexión.');
+      }
+    }
   });
 }
 

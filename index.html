@@ -14,7 +14,7 @@
   <main class="shell">
     <header class="topbar">
       <a class="brand" href="#" aria-label="Inicio"><span class="brand-icon">✳</span><span>Navidad <b>en lista</b></span></a>
-      <div class="account-area"><span id="syncState" class="sync-state"><i></i> Guardado en este navegador</span><button id="authButton" class="auth-button hidden" type="button">Conectar con Google</button><span class="season">TEMPORADA 2026 <span class="dot"></span> <span id="today"></span></span></div>
+      <div class="account-area"><span id="syncState" class="sync-state"><i></i> Guardado en este navegador</span><button id="shareButton" class="auth-button hidden" type="button">Compartir lista</button><button id="authButton" class="auth-button hidden" type="button">Conectar con Google</button><span class="season">TEMPORADA 2026 <span class="dot"></span> <span id="today"></span></span></div>
     </header>
 
     <section class="hero">
@@ -42,6 +42,7 @@
   </main>
 
   <dialog id="giftDialog"><form id="giftForm" method="dialog"><div class="dialog-top"><div><p class="eyebrow">UN DETALLE ESPECIAL</p><h2 id="dialogTitle">Agregar persona</h2></div><button type="button" class="close-button" id="closeDialog" aria-label="Cerrar">×</button></div><input type="hidden" id="recordId"/><label class="field">Nombre de la persona<input id="personName" required maxlength="70" placeholder="Ej. María García" /></label><label class="field">¿Qué regalo tienes en mente?<input id="giftName" maxlength="100" placeholder="Ej. Una bufanda tejida" /></label><div class="field-row"><label class="field">Presupuesto (COP)<div class="money-input"><span>$</span><input id="budget" type="number" min="0" step="1000" placeholder="150000" /></div></label><label class="field">Precio final (COP)<div class="money-input"><span>$</span><input id="price" type="number" min="0" step="1000" placeholder="0" /></div></label></div><label class="check-field"><input type="checkbox" id="isBought"/><span class="check-ui"></span> Ya compré este regalo</label><div class="form-actions"><button type="button" class="cancel-button" id="cancelDialog">Cancelar</button><button class="save-button" type="submit">Guardar persona <span>→</span></button></div></form></dialog>
+  <dialog id="shareDialog"><form id="shareForm" method="dialog"><div class="dialog-top"><div><p class="eyebrow">UNA LISTA EN FAMILIA</p><h2>Compartir lista</h2></div><button type="button" class="close-button" id="closeShareDialog" aria-label="Cerrar">×</button></div><p class="share-description">Invita a otra persona con su correo de Google. Podrá ver, agregar, editar y eliminar regalos. Solo tú puedes administrar quién tiene acceso.</p><label class="field">Correo de Google<input id="collaboratorEmail" type="email" required maxlength="254" placeholder="nombre@gmail.com" /></label><div class="form-actions share-actions"><button type="button" class="cancel-button" id="cancelShareDialog">Cerrar</button><button class="save-button" type="submit">Dar acceso <span>→</span></button></div><div class="collaborator-section"><h3>Personas con acceso</h3><ul id="collaboratorList" class="collaborator-list"></ul></div></form></dialog>
   <div id="toast" class="toast" role="status"></div>
   <script type="module" src="app.js"></script>
 </body>
