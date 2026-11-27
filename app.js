@@ -73,9 +73,23 @@ $('cancelDialog').addEventListener('click', closeDialog);
 $('giftDialog').addEventListener('click', event => { if (event.target === $('giftDialog')) closeDialog(); });
 $('giftForm').addEventListener('submit', async event => {
   event.preventDefault();
-  const id = $('recordId').value || crypto.randomUUID();
+  const existingId = $('recordId').value;
+  const isEditing = Boolean(existingId);
+  const id = existingId || crypto.randomUUID();
   const gift = { id, name: $('personName').value.trim(), gift: $('giftName').value.trim(), budget: Math.max(0, Number($('budget').value) || 0), price: Math.max(0, Number($('price').value) || 0), bought: $('isBought').checked };
-  try { await writeGift(gift); closeDialog(); showToast($('recordId').value ? 'Cambios guardados' : 'Persona agregada a tu lista'); }
+  try {
+    await writeGift(gift);
+    if (isEditing) {
+      closeDialog();
+      showToast('Cambios guardados');
+    } else {
+      $('giftForm').reset();
+      $('recordId').value = '';
+      $('dialogTitle').textContent = 'Agregar persona';
+      $('personName').focus();
+      showToast('Persona agregada a tu lista');
+    }
+  }
   catch (error) { console.error(error); showToast('No se pudo guardar. Revisa la conexión y permisos de Firebase.'); }
 });
 $('giftRows').addEventListener('click', async event => {
