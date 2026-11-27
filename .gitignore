@@ -1,3 +1,4 @@
 firebase-config.local.js
 .firebase/
+firebase-debug.log
 node_modules/
